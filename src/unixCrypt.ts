@@ -100,7 +100,6 @@ const D: Array<number> = []
 const keySchedule: Array<Array<number>> = []
 for (let index = 0; index < 16; index++)
     keySchedule[index] = []
-// Set up the key schedule from the key.
 /**
  * Sets up the key schedule from the key.
  * @param key - Key bits to derive the key schedule from.
@@ -245,7 +244,6 @@ const tempL: Array<number> = []
 const f: Array<number> = []
 // The combination of the key and the input, before selection.
 const preS: Array<number> = []
-// The payoff: encrypt a block.
 /**
  * The payoff: encrypts (or decrypts) given block in place.
  * @param block - 64 bit block to transform in place.
@@ -327,7 +325,6 @@ const encrypt = (block: Array<number>, edflag = false): void => {
     for (let index = 0; index < 64; index++)
         block[index] = perm[FP[index] - 1]
 }
-// Transform a string to an array of bytes.
 /**
  * Transforms a string to an array of bytes.
  * @param string - String to transform.
