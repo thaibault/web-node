@@ -52,6 +52,12 @@ import pluginAPI, {
 // endregion
 export const log = new Logger({name: 'web-node'})
 
+/**
+ * Runs the "error" hook with given error state and logs (or re-throws in
+ * debug mode) errors occurring during that hook.
+ * @param state - State containing the error as data.
+ * @returns Promise resolving when the error has been handled.
+ */
 const handleError = async (
     state: Omit<ServicePromisesState<Error>, 'hook' | 'pluginAPI'>
 ): Promise<void> => {
@@ -66,6 +72,13 @@ const handleError = async (
             await log.error(error)
     }
 }
+/**
+ * Main entry point: loads configuration and plugins, starts all plugin
+ * services, registers exit handlers and waits until all services have finished
+ * before exiting the process.
+ * @param pluginLoaderMapping - Additional plugin preloaders to register.
+ * @returns Promise resolving when the application has been stopped.
+ */
 export const main = async (
     pluginLoaderMapping: PluginPreloader = {}
 ): Promise<void> => {
@@ -193,6 +206,10 @@ export const main = async (
         // endregion
         // region register close handler
         let finished = false
+        /**
+         * Runs the "exit" hook (in reversed plugin order) once on process
+         * close events.
+         */
         const closeHandler = (): void => {
             if (!finished)
                 callStackSynchronous({
@@ -321,6 +338,15 @@ export const isMainModulePositiveCalls = {value: 0}
     directly since bundlers replace them with a compile time constant
     referencing the build environments file location.
 */
+/**
+ * Determines whether given file is the script the current process has been
+ * started with.
+ * @param filename - File to check, defaults to this module's file.
+ * @param onlyOnce - Indicates whether only the first positive check should
+ * return "true".
+ * @returns A promise resolving to a boolean indicating whether given file is
+ * the main module.
+ */
 export const isMainModule = async (
     filename?: string, onlyOnce = true
 ): Promise<boolean> => {

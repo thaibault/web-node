@@ -374,6 +374,10 @@ describe('pluginAPI', (): void => {
                     export default scope`
                 )
 
+                /**
+                 * Dummy plugin scope method to be replaced by hot reloading.
+                 * @returns The string "old".
+                 */
                 const oldMethod = () => 'old'
                 const plugin = {
                     apiFileLoadTimestamps: [0],
@@ -619,6 +623,11 @@ describe('pluginAPI', (): void => {
             const pluginConfiguration = {
                 a: {b: 1, package: {}}
             } as unknown as EvaluateablePartialConfiguration
+            /**
+             * Loads the "missing.js" api of a dummy plugin located in the
+             * test directory.
+             * @returns Promise resolving to the loaded api information.
+             */
             const load = (): ReturnType<typeof loadAPI> => loadAPI(
                 ['missing.js'],
                 directoryPath,

@@ -101,6 +101,10 @@ const keySchedule: Array<Array<number>> = []
 for (let index = 0; index < 16; index++)
     keySchedule[index] = []
 // Set up the key schedule from the key.
+/**
+ * Sets up the key schedule from the key.
+ * @param key - Key bits to derive the key schedule from.
+ */
 const setKey = (key: Array<number>): void => {
     /*
      * First, generate C and D by permuting the key. The low order bit of each
@@ -242,6 +246,12 @@ const f: Array<number> = []
 // The combination of the key and the input, before selection.
 const preS: Array<number> = []
 // The payoff: encrypt a block.
+/**
+ * The payoff: encrypts (or decrypts) given block in place.
+ * @param block - 64 bit block to transform in place.
+ * @param edflag - Indicates whether to apply the key schedule in reversed
+ * order (decryption).
+ */
 const encrypt = (block: Array<number>, edflag = false): void => {
     // First, permute the bits in the input.
     const perm: Array<number> = []
@@ -318,6 +328,11 @@ const encrypt = (block: Array<number>, edflag = false): void => {
         block[index] = perm[FP[index] - 1]
 }
 // Transform a string to an array of bytes.
+/**
+ * Transforms a string to an array of bytes.
+ * @param string - String to transform.
+ * @returns Array of character codes.
+ */
 const stringToBytes = (string: string): Array<number> => {
     const result: Array<number> = []
 
@@ -326,6 +341,11 @@ const stringToBytes = (string: string): Array<number> => {
 
     return result
 }
+/**
+ * Transforms an array of bytes to a string.
+ * @param bytes - Character codes to transform.
+ * @returns Resulting string.
+ */
 const bytesToStr = (bytes: Array<number>): string =>
     String.fromCharCode(...bytes)
 /**
