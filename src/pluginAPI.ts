@@ -181,6 +181,8 @@ export const callStack = async <
             }
 
             data = result
+            // NOTE: The next plugin gets the (maybe) modified data.
+            ;(state as {data: unknown}).data = result
 
             void log.info(
                 `Ran asynchronous hook "${hook}" for plugin "${plugin.name}".`
@@ -236,6 +238,8 @@ export const callStackSynchronous = <
             }
 
             data = result
+            // NOTE: The next plugin gets the (maybe) modified data.
+            ;(state as {data: unknown}).data = result
 
             if (configuration.core.debug)
                 void log.info(

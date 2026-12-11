@@ -35,7 +35,6 @@ import type {
 import {
     capitalize,
     copy,
-    CLOSE_EVENT_NAMES,
     extend,
     isFunction,
     isObject,
@@ -43,6 +42,7 @@ import {
     represent
 } from 'clientnode'
 import {realpath} from 'node:fs/promises'
+import {constants as osConstants} from 'node:os'
 import {fileURLToPath} from 'node:url'
 
 import baseConfiguration from './configurator'
@@ -119,7 +119,39 @@ export const main = async (
     // endregion
     const services: Services = {}
     const servicePromises: ServicePromises = {}
-    let exitTriggered = false
+    let shouldExitPromise: null | Promise<void> = null
+    /**
+     * Runs the "shouldExit" hook (to stop all services gracefully) once.
+     * @returns Promise resolving when the hook has finished.
+     */
+    const triggerShouldExit = (): Promise<void> => {
+        if (!shouldExitPromise)
+            shouldExitPromise = (async (): Promise<void> => {
+                try {
+                    await callStack({
+                        configuration,
+                        data: undefined,
+                        hook: 'shouldExit',
+                        plugins,
+                        servicePromises,
+                        services
+                    })
+                } catch (error) {
+                    await handleError({
+                        configuration,
+                        data: error as Error,
+                        plugins,
+                        servicePromises,
+                        services
+                    })
+                }
+            })()
+
+        return shouldExitPromise
+    }
+    // NOTE: Set if the process should exit due to a signal.
+    const exitState: {signalReturnCode: null | number} =
+        {signalReturnCode: null}
     try {
         // region start services
         await callStack<ServicesState>({
@@ -207,10 +239,10 @@ export const main = async (
         // region register close handler
         let finished = false
         /**
-         * Runs the "exit" hook (in reversed plugin order) once on process
-         * close events.
+         * Runs the "exit" hook (in reversed plugin order) once when the
+         * process exits.
          */
-        const closeHandler = (): void => {
+        const exitHandler = (): void => {
             if (!finished)
                 callStackSynchronous({
                     configuration,
@@ -223,8 +255,43 @@ export const main = async (
 
             finished = true
         }
-        for (const closeEventName of CLOSE_EVENT_NAMES)
-            process.on(closeEventName, closeHandler)
+        process.on('exit', exitHandler)
+        /*
+            NOTE: Listening to signals prevents node from exiting, so stop all
+            services gracefully and exit afterward. A second signal exits
+            right away.
+        */
+        /**
+         * Stops all services and exits with the conventional return code of
+         * given signal.
+         * @param signal - Received signal.
+         */
+        const signalHandler = (signal: NodeJS.Signals): void => {
+            const returnCode: number =
+                128 + (osConstants.signals[signal] as number | undefined ?? 0)
+
+            if (exitState.signalReturnCode !== null)
+                process.exit(returnCode)
+
+            exitState.signalReturnCode = returnCode
+
+            void log.info(`Got signal "${signal}": stopping all services.`)
+
+            void triggerShouldExit().then((): void => {
+                process.exit(returnCode)
+            })
+        }
+        for (const signal of ['SIGINT', 'SIGQUIT', 'SIGTERM'] as const)
+            process.on(signal, signalHandler)
+        /*
+            NOTE: Listening to uncaught exceptions prevents node from exiting,
+            so report and exit.
+        */
+        process.on('uncaughtException', (error: Error): void => {
+            console.error('Uncaught exception:', error)
+
+            process.exit(1)
+        })
 
         let cancelTriggered = false
 
@@ -253,14 +320,7 @@ export const main = async (
                             'second request will force to stop ungracefully.'
                         )
 
-                        await callStack({
-                            configuration,
-                            data: undefined,
-                            hook: 'shouldExit',
-                            plugins,
-                            servicePromises,
-                            services
-                        })
+                        await triggerShouldExit()
                     }
 
                     process.exit()
@@ -270,6 +330,7 @@ export const main = async (
             })()
         })
         // endregion
+        let serviceFailed = false
         try {
             await Promise.all(
                 Object.keys(servicePromises)
@@ -277,22 +338,23 @@ export const main = async (
                         servicePromises[name]
                     )
             )
-        } catch {
-            // Ignore error.
+        } catch (error) {
+            // NOTE: A crashed service stops all others and fails the process.
+            serviceFailed = true
+
+            await handleError({
+                configuration,
+                data: error as Error,
+                plugins,
+                servicePromises,
+                services
+            })
+            await log.error('A service has crashed:', error)
         }
 
-        exitTriggered = true
+        await triggerShouldExit()
 
-        await callStack({
-            configuration,
-            data: undefined,
-            hook: 'shouldExit',
-            plugins,
-            servicePromises,
-            services
-        })
-
-        process.exit()
+        process.exit(serviceFailed ? 1 : exitState.signalReturnCode ?? 0)
     } catch (error) {
         await handleError({
             configuration,
@@ -302,25 +364,7 @@ export const main = async (
             services
         })
 
-        if (!exitTriggered)
-            try {
-                await callStack({
-                    configuration,
-                    data: undefined,
-                    hook: 'shouldExit',
-                    plugins,
-                    servicePromises,
-                    services
-                })
-            } catch (error) {
-                await handleError({
-                    configuration,
-                    data: error as Error,
-                    plugins,
-                    servicePromises,
-                    services
-                })
-            }
+        await triggerShouldExit()
 
         if (configuration.core.debug)
             throw error

@@ -106,6 +106,19 @@ describe('pluginAPI', (): void => {
                     api: () => Promise.resolve(['some data'])
                 } as unknown as Plugin]
             }
+        ],
+        // Each plugin gets the data modified by the previous ones.
+        [
+            ['a', 'b'],
+            {
+                configuration: testConfiguration,
+                data: [],
+                hook: 'test',
+                plugins: ['a', 'b'].map((item: string): Plugin => ({
+                    api: ({data}: {data: Array<string>}) =>
+                        Promise.resolve([...data, item])
+                }) as unknown as Plugin)
+            }
         ]
     )
     testEach<typeof callStackSynchronous>(
@@ -148,6 +161,18 @@ describe('pluginAPI', (): void => {
                 plugins: [{
                     api: () => ['some data']
                 } as unknown as Plugin]
+            }
+        ],
+        // Each plugin gets the data modified by the previous ones.
+        [
+            ['a', 'b'],
+            {
+                configuration: testConfiguration,
+                data: [],
+                hook: 'test',
+                plugins: ['a', 'b'].map((item: string): Plugin => ({
+                    api: ({data}: {data: Array<string>}) => [...data, item]
+                }) as unknown as Plugin)
             }
         ]
     )
